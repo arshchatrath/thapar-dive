@@ -51,5 +51,5 @@ export function matchAnswer(input, answers) {
 }
 export function shareText(day, results) {
   const score = results.reduce((s, r) => s + r.score, 0);
-  return `Thapar Dive #${day} 🦐\n${score}/700 · ${score * 10}m\n${results.map(r => TIERS[r.tier]?.emoji || '⬛').join('')}\nhttps://thapar-dive.example`;
+  return `Thapar Dive #${day} 🦐\n${score}/700 · ${score * 10}m\n${results.map(r => TIERS[r.tier]?.emoji || '⬛').join('')}\nhttps://thapar-dive.vercel.app`;
 }

@@ -1,6 +1,6 @@
 # Thapar Dive models and game capabilities
 
-Canonical: https://thapar-dive.example/models.md
+Canonical: https://thapar-dive.vercel.app/models.md
 
 No generative AI model is available or called by this game. The models.md filename follows the agent documentation convention; this is a trivia game, not an AI generation workspace.
 
@@ -23,5 +23,5 @@ Answers are validated server-side against prepared entries, with normalization, 
 
 No accounts, multiplayer, themed packs, checkout or cross-device account sync is implemented. Practice does not change the daily score or streak.
 
-Play: https://thapar-dive.example/
-Pricing: https://thapar-dive.example/pricing.md
+Play: https://thapar-dive.vercel.app/
+Pricing: https://thapar-dive.vercel.app/pricing.md

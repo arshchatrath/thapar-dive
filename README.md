@@ -1,3 +1,19 @@
+# Thapar Dive 🦐
+
+A Krillion-style daily rare-answer trivia game for Thapar Institute (TIET, Patiala). Play at **[thapar-dive.vercel.app](https://thapar-dive.vercel.app)**.
+
+Seven campus prompts a day (new set at midnight IST), 25 seconds each — the rarer your answer, the deeper you dive. Forked from [OpenKrillion](https://github.com/VulcanEon/openkrillion.com-service) (MIT).
+
+- **Questions:** edit [`src/demo.mjs`](src/demo.mjs). Only listed answers (plus aliases and small typos) score, so be generous.
+- **Campus skyline:** [`public/campus.mjs`](public/campus.mjs).
+- **Hosting:** Vercel + Turso (hosted SQLite). [`api/index.mjs`](api/index.mjs) runs the original worker with [`src/libsql-d1.mjs`](src/libsql-d1.mjs) standing in for Cloudflare D1; tables are created on first request.
+- **Deploy:** `vercel deploy --prod` (needs `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`, set by the Turso Vercel integration).
+- **Test:** `npm test`.
+
+---
+
+*Original OpenKrillion README follows.*
+
 # OpenKrillion 🦐
 
 An independent, open-source daily rare-answer trivia game. Play at **[openkrillion.com](https://openkrillion.com)**.

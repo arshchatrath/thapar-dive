@@ -1,5 +1,5 @@
 export const SITE = {
-  name: 'Thapar Dive', origin: 'https://thapar-dive.example',
+  name: 'Thapar Dive', origin: 'https://thapar-dive.vercel.app',
   repository: 'https://github.com/VulcanEon/openkrillion.com-service',
   description: 'Thapar Dive: a Krillion-style daily trivia game for Thapar Institute (TIET, Patiala). Seven campus prompts, 25 seconds each. Think rare, dive deeper, and share your score.',
   title: 'Thapar Dive — Daily Campus Trivia for TIET',

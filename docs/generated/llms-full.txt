@@ -2,7 +2,7 @@
 
 > An independent open-source Krillion-inspired daily trivia game. Not affiliated with the original Krillion service.
 
-Canonical: https://thapar-dive.example/
+Canonical: https://thapar-dive.vercel.app/
 Source code (MIT): https://github.com/VulcanEon/openkrillion.com-service
 
 ## Play
@@ -13,13 +13,13 @@ Choose Begin Descent, read the category, type an answer, press Enter or Dive, co
 Daily resets at midnight America/New_York. Practice is separate. Guest settings and history have a device-local copy; random browser identifiers and completed game records are held by this service. Comparisons use this site's players only.
 
 ## Pages
-- [Play and expandable guide](https://thapar-dive.example/)
-- [Chinese help and AI questions](https://thapar-dive.example/?lang=zh)
-- [Privacy](https://thapar-dive.example/privacy)
-- [About](https://thapar-dive.example/about)
-- [Pricing](https://thapar-dive.example/pricing.md)
-- [Capabilities](https://thapar-dive.example/models.md)
-- [Full reference](https://thapar-dive.example/llms-full.txt)
+- [Play and expandable guide](https://thapar-dive.vercel.app/)
+- [Chinese help and AI questions](https://thapar-dive.vercel.app/?lang=zh)
+- [Privacy](https://thapar-dive.vercel.app/privacy)
+- [About](https://thapar-dive.vercel.app/about)
+- [Pricing](https://thapar-dive.vercel.app/pricing.md)
+- [Capabilities](https://thapar-dive.vercel.app/models.md)
+- [Full reference](https://thapar-dive.vercel.app/llms-full.txt)
 - [Report a problem](https://github.com/VulcanEon/openkrillion.com-service/issues)
 
 ## Limits
@@ -31,7 +31,7 @@ These documents are rendered from the same public product configuration used by 
 
 # Thapar Dive pricing
 
-Canonical: https://thapar-dive.example/pricing.md
+Canonical: https://thapar-dive.vercel.app/pricing.md
 
 Current implemented daily and practice games: 0 USD. Free to play.
 
@@ -41,14 +41,14 @@ The game has 7 prompts, 25 seconds per answer and a maximum of 700 points. Each 
 
 No payment is collected, so no payment refund workflow exists. External AI providers may have their own plans and policies. Third-party hosting costs are not player prices.
 
-Privacy: https://thapar-dive.example/privacy
+Privacy: https://thapar-dive.vercel.app/privacy
 Source: https://github.com/VulcanEon/openkrillion.com-service
 
 ---
 
 # Thapar Dive models and game capabilities
 
-Canonical: https://thapar-dive.example/models.md
+Canonical: https://thapar-dive.vercel.app/models.md
 
 No generative AI model is available or called by this game. The models.md filename follows the agent documentation convention; this is a trivia game, not an AI generation workspace.
 
@@ -71,5 +71,5 @@ Answers are validated server-side against prepared entries, with normalization, 
 
 No accounts, multiplayer, themed packs, checkout or cross-device account sync is implemented. Practice does not change the daily score or streak.
 
-Play: https://thapar-dive.example/
-Pricing: https://thapar-dive.example/pricing.md
+Play: https://thapar-dive.vercel.app/
+Pricing: https://thapar-dive.vercel.app/pricing.md

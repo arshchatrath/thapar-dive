@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
+import { createClient } from '@libsql/client';
+import { d1, migrate } from '../src/libsql-d1.mjs';
 import { readFileSync } from 'node:fs';
 import worker, { validateReference } from '../src/worker.mjs';
 import { DEMO, promptsForDay } from '../src/demo.mjs';
@@ -9,24 +10,9 @@ import { documents, aiLinks } from '../src/docs.mjs';
 import { etDate, resetAt, normalize, matchAnswer, TIERS } from '../public/rules.mjs';
 import { homePage } from '../src/html.mjs';
 
-function database(){
-  const db=new DatabaseSync(':memory:');
-  db.exec(readFileSync(new URL('../migrations/0001_initial.sql',import.meta.url),'utf8'));
-  db.exec(readFileSync(new URL('../migrations/0002_pause.sql',import.meta.url),'utf8'));
-  const prepare=sql=>({
-    bind(...args){
-      const s=db.prepare(sql);
-      return {
-        async first(){return s.get(...args)||null},
-        async all(){return {results:s.all(...args)}},
-        async run(){const r=s.run(...args);return {success:true,meta:{changes:Number(r.changes)}}},
-      };
-    },
-    async first(){return db.prepare(sql).get()||null},
-  });
-  return{prepare,async batch(statements){db.exec('BEGIN');try{const r=[];for(const s of statements)r.push(await s.run());db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}},close:()=>db.close()};
-}
-function service(){const env={DB:database(),BUCKET:{put:async()=>{},get:async()=>null},LOCAL_DEVELOPMENT:'true',REFERENCE_SYNC:'false',ASSETS:{fetch:async()=>new Response('not found',{status:404})}};let cookie='';return{env,async call(path,data,extra={}){const r=await worker.fetch(new Request('http://localhost:3051'+path,{...(data===undefined?{}:{method:'POST',body:JSON.stringify(data),headers:{'Content-Type':'application/json','Cookie':cookie,...extra}}),...(data===undefined?{headers:{Cookie:cookie,...extra}}:{})}),env,{});if(r.headers.get('Set-Cookie'))cookie=r.headers.get('Set-Cookie').split(';')[0];return{status:r.status,body:await r.json()}},cookie:()=>cookie};}
+// Same libSQL adapter the Vercel deployment uses, on an in-memory database.
+async function database(){const client=createClient({url:':memory:'});await migrate(client);return d1(client);}
+async function service(){const env={DB:await database(),BUCKET:{put:async()=>{},get:async()=>null},LOCAL_DEVELOPMENT:'true',REFERENCE_SYNC:'false',ASSETS:{fetch:async()=>new Response('not found',{status:404})}};let cookie='';return{env,async call(path,data,extra={}){const r=await worker.fetch(new Request('http://localhost:3051'+path,{...(data===undefined?{}:{method:'POST',body:JSON.stringify(data),headers:{'Content-Type':'application/json','Cookie':cookie,...extra}}),...(data===undefined?{headers:{Cookie:cookie,...extra}}:{})}),env,{});if(r.headers.get('Set-Cookie'))cookie=r.headers.get('Set-Cookie').split(';')[0];return{status:r.status,body:await r.json()}},cookie:()=>cookie};}
 
 test('daily reset happens at midnight IST rather than device midnight',()=>{
   assert.equal(etDate(Date.parse('2026-10-16T18:29:59Z')),'2026-10-16');
@@ -36,8 +22,9 @@ test('daily reset happens at midnight IST rather than device midnight',()=>{
 });
 test('answer matching normalizes accents, uses known aliases and avoids short fuzzy guesses',()=>{
   assert.equal(normalize('São Tomé & Príncipe'),'saotomeandprincipe');
-  assert.equal(matchAnswer('bhatinda',DEMO.prompts[0].answers).answer,'Bathinda');
-  assert.equal(matchAnswer('Ludhiyana',DEMO.prompts[0].answers).correction,true);
+  assert.equal(matchAnswer('bat',DEMO.prompts[0].answers).answer,'Cricket bat');
+  assert.equal(matchAnswer('Hokey stick',DEMO.prompts[0].answers).correction,true);
+  for(const p of DEMO.prompts){const seen=new Map();for(const ans of p.answers)for(const w of [ans.answer,...ans.aliases]){const k=normalize(w),prev=seen.get(k);assert.ok(!prev||prev===ans.answer,`${p.id}: "${w}" matches both ${prev} and ${ans.answer}`);seen.set(k,ans.answer)}assert.equal(p.answers.length,20,p.id)}
   assert.equal(matchAnswer('xyz',DEMO.prompts[3].answers),null);
   for(let day=-3;day<30;day++){const p=promptsForDay(day);assert.equal(new Set(p.map(q=>q.id)).size,7);assert.ok(p.every(q=>q.answers.some(a=>a.tier==='krillion')))}
   assert.equal(matchAnswer('zzzzzzzzzz',DEMO.prompts[0].answers),null);
@@ -49,7 +36,7 @@ test('reference import validates date, question identity and tier whitelist',()=
   reveal.prompts[0].text='Different question';assert.throws(()=>validateReference(today,reveal,date));
 });
 test('seven rounds are scored on server; retries cannot duplicate points; other browsers cannot read the run',async()=>{
-  const s=service();let{body:game}=await s.call('/api/start',{});const id=game.runId;
+  const s=(await service());let{body:game}=await s.call('/api/start',{});const id=game.runId;
   const todays=promptsForDay(Math.floor((Date.parse(etDate())-Date.parse('2026-11-29'))/86400000)+1);
   const plankton=todays[0].answers.find(a=>a.tier==='plankton').answer;
   const correction=await s.call('/api/answer',{runId:id,round:0,answer:plankton.slice(0,-1)+'x'});assert.equal(correction.body.correction,plankton);
@@ -63,12 +50,12 @@ test('seven rounds are scored on server; retries cannot duplicate points; other 
   assert.equal(game.score,700);assert.equal(game.completed,true);
   const same=await s.call('/api/start',{});assert.equal(same.body.runId,id);
   const review=await s.call('/api/review?run='+id);assert.equal(review.status,200);assert.equal(review.body.betterThan,null);assert.equal(review.body.population,0);
-  const other=service();const missing=await other.call('/api/state?run='+id);assert.equal(missing.status,404);
+  const other=(await service());const missing=await other.call('/api/state?run='+id);assert.equal(missing.status,404);
   const csrf=await s.call('/api/start',{}, {Origin:'https://evil.example'});assert.equal(csrf.status,403);
   s.env.DB.close();other.env.DB.close();
 });
 test('review stays locked, pause is server-side and practice is separate',async()=>{
-  const s=service();const{body:g}=await s.call('/api/start',{});
+  const s=(await service());const{body:g}=await s.call('/api/start',{});
   assert.equal((await s.call('/api/review?run='+g.runId)).status,403);
   const paused=await s.call('/api/pause',{runId:g.runId,paused:true});assert.ok(paused.body.pausedAt);
   const resumed=await s.call('/api/pause',{runId:g.runId,paused:false});assert.equal(resumed.body.pausedAt,null);assert.ok(resumed.body.roundStart>=g.roundStart);
@@ -76,7 +63,7 @@ test('review stays locked, pause is server-side and practice is separate',async(
   s.env.DB.close();
 });
 test('expired server windows cannot score late answers or be revived by pausing',async()=>{
-  const s=service();const{body:g}=await s.call('/api/start',{});
+  const s=(await service());const{body:g}=await s.call('/api/start',{});
   s.env.LOCAL_DEVELOPMENT='false';
   await s.env.DB.prepare('UPDATE runs SET round_start=? WHERE id=?').bind(Date.now()-30000,g.runId).run();
   const paused=await s.call('/api/pause',{runId:g.runId,paused:true});assert.equal(paused.body.pausedAt,null);
@@ -93,10 +80,10 @@ test('five AI destinations share one localized prompt, canonical docs and native
   for(const lang of SITE.languages){const links=aiLinks(lang);assert.equal(links.length,5);const q=links.map(a=>new URL(a.href).searchParams.get('q'));assert.equal(new Set(q).size,1);assert.ok(q[0].includes(SITE.origin+'/llms-full.txt'));assert.ok(q[0].includes(lang==='zh'?'用中文回答':'answer in English'));assert.equal(new URL(links.find(a=>a.name==='Google AI Mode').href).searchParams.get('udm'),'50');const html=homePage(lang);assert.ok(html.includes('noopener noreferrer nofollow'));assert.ok(html.includes('original-footer'));assert.ok(html.includes('AI &amp; Agent Docs'));}
 });
 test('SSR SEO exposes an expandable guide, correct canonical and no crawler-specific cloaking',()=>{
-  const html=homePage();assert.ok(html.includes('<h1 aria-label="Krillion Game'));assert.ok(html.includes('<details id="guide"'));assert.ok(html.includes('https://thapar-dive.example/assets/og.png'));
+  const html=homePage();assert.ok(html.includes('<h1 aria-label="Krillion Game'));assert.ok(html.includes('<details id="guide"'));assert.ok(html.includes('https://thapar-dive.vercel.app/assets/og.png'));
   const text=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<[^>]+>/g,' '),words=text.match(/[A-Za-z]+(?:[’'-][A-Za-z]+)*/g),density=words.filter(w=>w.toLowerCase()==='krillion').length/words.length;
   assert.ok(words.length>1500);assert.ok(density>.03);assert.ok(!html.includes('googlebot'));
 });
 test('public docs GET and HEAD are readable UTF-8 and not SPA HTML',async()=>{
-  const s=service();for(const path of Object.keys(documents()))for(const method of ['GET','HEAD']){const r=await worker.fetch(new Request('http://localhost:3051'+path,{method}),s.env,{});assert.equal(r.status,200);assert.match(r.headers.get('Content-Type'),/text\/plain; charset=utf-8/);const body=await r.text();if(method==='HEAD')assert.equal(body,'');else{assert.ok(body.startsWith('# Thapar Dive'));assert.ok(!body.includes('<!doctype html>'));}}s.env.DB.close();
+  const s=(await service());for(const path of Object.keys(documents()))for(const method of ['GET','HEAD']){const r=await worker.fetch(new Request('http://localhost:3051'+path,{method}),s.env,{});assert.equal(r.status,200);assert.match(r.headers.get('Content-Type'),/text\/plain; charset=utf-8/);const body=await r.text();if(method==='HEAD')assert.equal(body,'');else{assert.ok(body.startsWith('# Thapar Dive'));assert.ok(!body.includes('<!doctype html>'));}}s.env.DB.close();
 });
