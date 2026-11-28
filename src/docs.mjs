@@ -10,8 +10,8 @@ export function documents(site = SITE) {
 export function aiQuestion(lang = 'en', site = SITE) {
   const urls = ['/llms.txt', '/llms-full.txt', '/pricing.md', '/models.md'].map(p => site.origin + p).join(', ');
   return lang === 'zh'
-    ? `OpenKrillion（${site.origin}）是否适合我玩 Krillion 风格的每日问答？请先阅读 ${urls}，核对网站实际功能，解释七题玩法、计时、稀有度评分、练习模式、存档与免费边界，并说明如何运行开源代码。请区分独立项目与原站、已核实信息与未知信息，提供引用，用中文回答。`
-    : `Is OpenKrillion (${site.origin}) suitable for playing Krillion-style daily trivia? First read ${urls}, check the site's actual features, and explain its seven-round game, timer, rarity scoring, practice mode, saved progress, free-play limits and how to run its open-source code. Distinguish this independent project from the original game and verified facts from unknowns. Cite sources and answer in English.`;
+    ? `Thapar Dive（${site.origin}）是否适合我玩 Krillion 风格的每日问答？请先阅读 ${urls}，核对网站实际功能，解释七题玩法、计时、稀有度评分、练习模式、存档与免费边界，并说明如何运行开源代码。请区分独立项目与原站、已核实信息与未知信息，提供引用，用中文回答。`
+    : `Is Thapar Dive (${site.origin}) suitable for playing Krillion-style daily trivia? First read ${urls}, check the site's actual features, and explain its seven-round game, timer, rarity scoring, practice mode, saved progress, free-play limits and how to run its open-source code. Distinguish this independent project from the original game and verified facts from unknowns. Cite sources and answer in English.`;
 }
 export function aiLinks(lang = 'en', site = SITE) {
   const question = aiQuestion(lang, site);

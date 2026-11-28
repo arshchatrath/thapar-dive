@@ -18,14 +18,13 @@ export const PREVIEW_MS = 3000;
 export const ROUNDS = 7;
 export const bandFor = score => [...BANDS].reverse().find(b => score >= b.min) || BANDS[0];
 export const normalize = value => String(value).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]/g, '');
+// Daily puzzles roll over at midnight India time (IST has no DST).
 export function etDate(now = Date.now()) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
 }
 export function resetAt(date) {
   const next = new Date(date + 'T12:00:00Z'); next.setUTCDate(next.getUTCDate() + 1);
-  const day = next.toISOString().slice(0, 10);
-  const probe = new Date(day + 'T04:00:00Z');
-  return etDate(probe) === day ? probe.getTime() : Date.parse(day + 'T05:00:00Z');
+  return Date.parse(next.toISOString().slice(0, 10) + 'T00:00:00+05:30');
 }
 export function distance(a, b, limit = Infinity) {
   if (Math.abs(a.length - b.length) > limit) return limit + 1;
@@ -52,5 +51,5 @@ export function matchAnswer(input, answers) {
 }
 export function shareText(day, results) {
   const score = results.reduce((s, r) => s + r.score, 0);
-  return `OpenKrillion #${day} 🦐\n${score}/700 · ${score * 10}m\n${results.map(r => TIERS[r.tier]?.emoji || '⬛').join('')}\nhttps://openkrillion.com`;
+  return `Thapar Dive #${day} 🦐\n${score}/700 · ${score * 10}m\n${results.map(r => TIERS[r.tier]?.emoji || '⬛').join('')}\nhttps://thapar-dive.example`;
 }

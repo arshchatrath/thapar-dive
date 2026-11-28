@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import worker, { validateReference } from '../src/worker.mjs';
-import { DEMO } from '../src/demo.mjs';
+import { DEMO, promptsForDay } from '../src/demo.mjs';
 import { SITE } from '../src/config.mjs';
 import { documents, aiLinks } from '../src/docs.mjs';
 import { etDate, resetAt, normalize, matchAnswer, TIERS } from '../public/rules.mjs';
@@ -28,31 +28,34 @@ function database(){
 }
 function service(){const env={DB:database(),BUCKET:{put:async()=>{},get:async()=>null},LOCAL_DEVELOPMENT:'true',REFERENCE_SYNC:'false',ASSETS:{fetch:async()=>new Response('not found',{status:404})}};let cookie='';return{env,async call(path,data,extra={}){const r=await worker.fetch(new Request('http://localhost:3051'+path,{...(data===undefined?{}:{method:'POST',body:JSON.stringify(data),headers:{'Content-Type':'application/json','Cookie':cookie,...extra}}),...(data===undefined?{headers:{Cookie:cookie,...extra}}:{})}),env,{});if(r.headers.get('Set-Cookie'))cookie=r.headers.get('Set-Cookie').split(';')[0];return{status:r.status,body:await r.json()}},cookie:()=>cookie};}
 
-test('New York reset follows DST rather than device midnight',()=>{
-  assert.equal(etDate(Date.parse('2026-10-17T03:59:59Z')),'2026-10-16');
-  assert.equal(etDate(Date.parse('2026-10-17T04:00:00Z')),'2026-10-17');
-  assert.equal(new Date(resetAt('2026-10-17')).toISOString(),'2026-10-18T04:00:00.000Z');
-  assert.equal(new Date(resetAt('2026-12-17')).toISOString(),'2026-12-18T05:00:00.000Z');
+test('daily reset happens at midnight IST rather than device midnight',()=>{
+  assert.equal(etDate(Date.parse('2026-10-16T18:29:59Z')),'2026-10-16');
+  assert.equal(etDate(Date.parse('2026-10-16T18:30:00Z')),'2026-10-17');
+  assert.equal(new Date(resetAt('2026-10-17')).toISOString(),'2026-10-17T18:30:00.000Z');
+  assert.equal(new Date(resetAt('2026-12-31')).toISOString(),'2026-12-31T18:30:00.000Z');
 });
 test('answer matching normalizes accents, uses known aliases and avoids short fuzzy guesses',()=>{
   assert.equal(normalize('São Tomé & Príncipe'),'saotomeandprincipe');
-  assert.equal(matchAnswer('mashed',DEMO.prompts[0].answers).answer,'Mashed potatoes');
-  assert.equal(matchAnswer('Yttrum',DEMO.prompts[3].answers).correction,true);
+  assert.equal(matchAnswer('bhatinda',DEMO.prompts[0].answers).answer,'Bathinda');
+  assert.equal(matchAnswer('Ludhiyana',DEMO.prompts[0].answers).correction,true);
   assert.equal(matchAnswer('xyz',DEMO.prompts[3].answers),null);
+  for(let day=-3;day<30;day++){const p=promptsForDay(day);assert.equal(new Set(p.map(q=>q.id)).size,7);assert.ok(p.every(q=>q.answers.some(a=>a.tier==='krillion')))}
   assert.equal(matchAnswer('zzzzzzzzzz',DEMO.prompts[0].answers),null);
 });
 test('reference import validates date, question identity and tier whitelist',()=>{
-  const date='2026-10-17';const today={date,dayNumber:94,prompts:DEMO.prompts.map(({id,text})=>({id,text}))},reveal={date,prompts:structuredClone(DEMO.prompts)};
+  const date='2026-10-17';const today={date,dayNumber:94,prompts:promptsForDay(1).map(({id,text})=>({id,text}))},reveal={date,prompts:structuredClone(promptsForDay(1))};
   assert.equal(validateReference(today,reveal,date).prompts.length,7);
   assert.throws(()=>validateReference(today,{...reveal,date:'2026-10-18'},date));
   reveal.prompts[0].text='Different question';assert.throws(()=>validateReference(today,reveal,date));
 });
 test('seven rounds are scored on server; retries cannot duplicate points; other browsers cannot read the run',async()=>{
   const s=service();let{body:game}=await s.call('/api/start',{});const id=game.runId;
-  const correction=await s.call('/api/answer',{runId:id,round:0,answer:'mashed'});assert.equal(correction.body.correction,'Mashed potatoes');
+  const todays=promptsForDay(Math.floor((Date.parse(etDate())-Date.parse('2026-11-29'))/86400000)+1);
+  const plankton=todays[0].answers.find(a=>a.tier==='plankton').answer;
+  const correction=await s.call('/api/answer',{runId:id,round:0,answer:plankton.slice(0,-1)+'x'});assert.equal(correction.body.correction,plankton);
   const rejected=await s.call('/api/answer',{runId:id,round:0,answer:'zzzzzzzzzz'});assert.equal(rejected.body.rejected,true);
   for(let i=0;i<7;i++){
-    const answer=DEMO.prompts[i].answers.find(a=>a.tier==='krillion').answer;
+    const answer=todays[i].answers.find(a=>a.tier==='krillion').answer;
     const result=await s.call('/api/answer',{runId:id,round:i,answer,confirm:true,score:99999});assert.equal(result.status,200);assert.equal(result.body.result.score,TIERS.krillion.score);game=result.body.state;
     const duplicate=await s.call('/api/answer',{runId:id,round:i,answer});assert.equal(duplicate.body.alreadyScored,true);assert.equal(duplicate.body.state.results.length,i+1);
     if(i<6){const n=await s.call('/api/next',{runId:id});assert.equal(n.body.round,i+1);}
@@ -90,10 +93,10 @@ test('five AI destinations share one localized prompt, canonical docs and native
   for(const lang of SITE.languages){const links=aiLinks(lang);assert.equal(links.length,5);const q=links.map(a=>new URL(a.href).searchParams.get('q'));assert.equal(new Set(q).size,1);assert.ok(q[0].includes(SITE.origin+'/llms-full.txt'));assert.ok(q[0].includes(lang==='zh'?'用中文回答':'answer in English'));assert.equal(new URL(links.find(a=>a.name==='Google AI Mode').href).searchParams.get('udm'),'50');const html=homePage(lang);assert.ok(html.includes('noopener noreferrer nofollow'));assert.ok(html.includes('original-footer'));assert.ok(html.includes('AI &amp; Agent Docs'));}
 });
 test('SSR SEO exposes an expandable guide, correct canonical and no crawler-specific cloaking',()=>{
-  const html=homePage();assert.ok(html.includes('<h1 aria-label="Krillion Game'));assert.ok(html.includes('<details id="guide"'));assert.ok(html.includes('https://openkrillion.com/assets/og.png'));
+  const html=homePage();assert.ok(html.includes('<h1 aria-label="Krillion Game'));assert.ok(html.includes('<details id="guide"'));assert.ok(html.includes('https://thapar-dive.example/assets/og.png'));
   const text=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<[^>]+>/g,' '),words=text.match(/[A-Za-z]+(?:[’'-][A-Za-z]+)*/g),density=words.filter(w=>w.toLowerCase()==='krillion').length/words.length;
   assert.ok(words.length>1500);assert.ok(density>.03);assert.ok(!html.includes('googlebot'));
 });
 test('public docs GET and HEAD are readable UTF-8 and not SPA HTML',async()=>{
-  const s=service();for(const path of Object.keys(documents()))for(const method of ['GET','HEAD']){const r=await worker.fetch(new Request('http://localhost:3051'+path,{method}),s.env,{});assert.equal(r.status,200);assert.match(r.headers.get('Content-Type'),/text\/plain; charset=utf-8/);const body=await r.text();if(method==='HEAD')assert.equal(body,'');else{assert.ok(body.startsWith('# OpenKrillion'));assert.ok(!body.includes('<!doctype html>'));}}s.env.DB.close();
+  const s=service();for(const path of Object.keys(documents()))for(const method of ['GET','HEAD']){const r=await worker.fetch(new Request('http://localhost:3051'+path,{method}),s.env,{});assert.equal(r.status,200);assert.match(r.headers.get('Content-Type'),/text\/plain; charset=utf-8/);const body=await r.text();if(method==='HEAD')assert.equal(body,'');else{assert.ok(body.startsWith('# Thapar Dive'));assert.ok(!body.includes('<!doctype html>'));}}s.env.DB.close();
 });
